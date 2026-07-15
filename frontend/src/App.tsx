@@ -1,11 +1,5 @@
-function App() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <h1 className="text-4xl font-bold text-blue-600">
-        Lead Intelligence System
-      </h1>
-    </div>
-  );
+import MainLayout from "./layouts/MainLayout";
+function App(){
+  return <MainLayout />;
 }
-
 export default App;
