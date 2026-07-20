@@ -6,6 +6,7 @@ from app.routes.import_data import router as import_router
 from app.routes.embeddings import router as embeddings_router
 from app.routes.search import router as search_router
 from app.routes.colleges import router as colleges_router
+from app.routes.dashboard import router as dashboard_router
 
 app = FastAPI(title="Lead Intelligence API")
 
@@ -22,6 +23,7 @@ app.include_router(import_router)
 app.include_router(embeddings_router)
 app.include_router(search_router)
 app.include_router(colleges_router)
+app.include_router(dashboard_router)
 
 
 @app.get("/")
