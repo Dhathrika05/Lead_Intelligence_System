@@ -1,10 +1,11 @@
-const API_URL = "http://127.0.0.1:8000";
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 export interface UploadResponse {
   message: string;
   rows: number;
   columns: string[];
-  preview: Record<string, unknown>[];
+  preview: Record<string, string | number | null>[];
 }
 
 export async function uploadFile(file: File): Promise<UploadResponse> {
