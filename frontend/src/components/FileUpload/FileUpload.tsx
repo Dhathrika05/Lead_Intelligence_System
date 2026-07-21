@@ -1,13 +1,10 @@
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { FileText, UploadCloud } from "lucide-react";
-import { uploadFile } from "../../services/uploadService";
-
-interface UploadResponse {
-  rows: number;
-  columns: string[];
-  preview: Record<string, string | number>[];
-}
+import {
+  uploadFile,
+  type UploadResponse,
+} from "../../services/uploadService";
 
 export default function FileUpload() {
   const [file, setFile] = useState<File | null>(null);
@@ -42,7 +39,6 @@ export default function FileUpload() {
     multiple: false,
     accept: {
       "text/csv": [".csv"],
-      "application/pdf": [".pdf"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
         ".xlsx",
       ],
@@ -52,33 +48,34 @@ export default function FileUpload() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl shadow border p-6">
+      <div className="rounded-xl border bg-white p-6 shadow">
         <div
           {...getRootProps()}
-          className="border-2 border-dashed rounded-xl p-10 text-center cursor-pointer hover:border-blue-500"
+          className="cursor-pointer rounded-xl border-2 border-dashed p-10 text-center hover:border-blue-500"
         >
           <input {...getInputProps()} />
 
           <UploadCloud
             size={50}
-            className="mx-auto text-blue-600 mb-4"
+            className="mx-auto mb-4 text-blue-600"
           />
 
           <h2 className="text-xl font-semibold">
             Drag and drop your file here
           </h2>
 
-          <p className="text-gray-500 mt-2">
-            CSV, Excel or PDF
+          <p className="mt-2 text-gray-500">
+            CSV or Excel (.xlsx, .xls)
           </p>
         </div>
 
         {file && (
-          <div className="mt-6 flex items-center gap-3 border rounded-lg p-4">
+          <div className="mt-6 flex items-center gap-3 rounded-lg border p-4">
             <FileText className="text-blue-600" />
 
             <div>
               <p className="font-semibold">{file.name}</p>
+
               <p className="text-sm text-gray-500">
                 {(file.size / 1024).toFixed(2)} KB
               </p>
@@ -88,7 +85,7 @@ export default function FileUpload() {
 
         {loading && (
           <p className="mt-4 text-blue-600">
-            Reading and validating file...
+            Uploading...
           </p>
         )}
 
@@ -98,15 +95,13 @@ export default function FileUpload() {
       </div>
 
       {data && (
-        <div className="bg-white rounded-xl shadow border p-6">
-          <div className="flex justify-between mb-4">
+        <div className="rounded-xl border bg-white p-6 shadow">
+          <div className="mb-4 flex justify-between">
             <h2 className="text-xl font-semibold">
               Data Preview
             </h2>
 
-            <p className="text-gray-600">
-              Total rows: {data.rows}
-            </p>
+            <p>Total Rows: {data.rows}</p>
           </div>
 
           <div className="overflow-x-auto">
@@ -129,10 +124,12 @@ export default function FileUpload() {
                   <tr key={rowIndex}>
                     {data.columns.map((column) => (
                       <td
-                        key={column}
-                        className="border px-4 py-3 text-sm whitespace-nowrap"
+                        key={`${rowIndex}-${column}`}
+                        className="border px-4 py-3 text-sm"
                       >
-                        {String(row[column] ?? "")}
+                        {row[column] == null
+                          ? "-"
+                          : String(row[column])}
                       </td>
                     ))}
                   </tr>
