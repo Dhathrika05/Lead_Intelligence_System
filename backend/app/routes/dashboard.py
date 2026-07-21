@@ -1,181 +1,230 @@
-from collections import defaultdict
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
 
 from app.database.supabase_client import supabase
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(
+    prefix="/dashboard",
+    tags=["Dashboard"],
+)
 
+class CollegeUpdate(BaseModel):
+    name: Optional[str] = None
+    state: Optional[str] = None
+    district: Optional[str] = None
+    type: Optional[str] = None
+    student_count: Optional[int] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    icp_score: Optional[float] = None
+    icp_tier: Optional[str] = None
 
-@router.get("/stats")
-def get_dashboard_stats(
-    state: Optional[str] = Query(default=None),
-    district: Optional[str] = Query(default=None),
-    institution_type: Optional[str] = Query(default=None),
-    tier: Optional[str] = Query(default=None),
-    has_email: bool = Query(default=False),
+@router.patch("/colleges/{college_id}")
+def update_college(
+    college_id: str,
+    college: CollegeUpdate,
 ):
     try:
-        response = (
-            supabase.table("colleges")
-            .select(
-                "id,name,state,district,type,student_count,"
-                "email,icp_score,icp_tier"
+        update_data = college.model_dump(
+            exclude_unset=True
+        )
+
+        if not update_data:
+            raise HTTPException(
+                status_code=400,
+                detail="No fields provided",
             )
+
+        result = (
+            supabase.table("colleges")
+            .update(update_data)
+            .eq("id", college_id)
             .execute()
         )
 
-        all_records = response.data or []
-        filtered_records = all_records.copy()
+        if not result.data:
+            raise HTTPException(
+                status_code=404,
+                detail="College not found",
+            )
 
-        if state:
-            filtered_records = [
-                record
-                for record in filtered_records
-                if str(record.get("state") or "").strip().lower()
-                == state.strip().lower()
-            ]
+        return {
+            "message": "College updated successfully",
+            "college": result.data[0],
+        }
 
-        if district:
-            filtered_records = [
-                record
-                for record in filtered_records
-                if str(record.get("district") or "").strip().lower()
-                == district.strip().lower()
-            ]
+    except HTTPException:
+        raise
 
-        if institution_type:
-            filtered_records = [
-                record
-                for record in filtered_records
-                if str(record.get("type") or "").strip().lower()
-                == institution_type.strip().lower()
-            ]
-
-        if tier:
-            filtered_records = [
-                record
-                for record in filtered_records
-                if str(record.get("icp_tier") or "").strip().lower()
-                == tier.strip().lower()
-            ]
-
-        if has_email:
-            filtered_records = [
-                record
-                for record in filtered_records
-                if record.get("email")
-                and str(record.get("email")).strip()
-            ]
-
-        total_colleges = len(filtered_records)
-
-        with_email = sum(
-            1
-            for record in filtered_records
-            if record.get("email")
-            and str(record.get("email")).strip()
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=str(error),
         )
 
-        student_counts = []
 
-        for record in filtered_records:
-            student_count = record.get("student_count")
 
-            if student_count is None:
-                continue
+@router.delete("/colleges/{college_id}")
+def delete_college(college_id: str):
+    try:
+        result = (
+            supabase.table("colleges")
+            .delete()
+            .eq("id", college_id)
+            .execute()
+        )
 
-            try:
-                student_counts.append(float(student_count))
-            except (TypeError, ValueError):
-                continue
+        if not result.data:
+            raise HTTPException(
+                status_code=404,
+                detail="College not found",
+            )
 
-        average_students = (
-            round(sum(student_counts) / len(student_counts))
-            if student_counts
+        return {
+            "message": "College deleted successfully",
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=str(error),
+        )
+
+@router.get("/stats")
+def get_dashboard_stats(
+    search: str | None = None,
+    state: str | None = None,
+    district: str | None = None,
+    institution_type: str | None = None,
+    tier: str | None = None,
+    has_email: bool | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+):
+    try:
+        query = supabase.table("colleges").select("*")
+
+        if search:
+            query = query.or_(
+                f"name.ilike.%{search}%,"
+                f"state.ilike.%{search}%,"
+                f"district.ilike.%{search}%"
+            )
+
+        if state:
+            query = query.eq("state", state)
+
+        if district:
+            query = query.eq("district", district)
+
+        if institution_type:
+            query = query.eq("type", institution_type)
+
+        if tier:
+            query = query.eq("icp_tier", tier)
+
+        if has_email is True:
+            query = query.not_.is_("email", "null")
+
+        rows = query.execute().data or []
+
+        if has_email is False:
+            rows = [
+                row
+                for row in rows
+                if not row.get("email")
+            ]
+
+        total = len(rows)
+
+        total_students = sum(
+            int(row.get("student_count") or 0)
+            for row in rows
+        )
+
+        scores = [
+            float(row["icp_score"])
+            for row in rows
+            if row.get("icp_score") is not None
+        ]
+
+        average_icp_score = (
+            round(sum(scores) / len(scores), 2)
+            if scores
             else 0
         )
 
-        states_count = len(
-            {
-                str(record.get("state")).strip()
-                for record in filtered_records
-                if record.get("state")
-            }
+        email_count = sum(
+            1 for row in rows
+            if row.get("email")
         )
 
-        districts_by_state = defaultdict(set)
+        email_coverage = (
+            round((email_count / total) * 100, 2)
+            if total
+            else 0
+        )
 
-        for record in all_records:
-            record_state = record.get("state")
-            record_district = record.get("district")
+        start = (page - 1) * page_size
+        end = start + page_size
 
-            if record_state and record_district:
-                districts_by_state[
-                    str(record_state).strip()
-                ].add(str(record_district).strip())
+        colleges = rows[start:end]
 
-        filter_options = {
-            "states": sorted(
-                {
-                    str(record.get("state")).strip()
-                    for record in all_records
-                    if record.get("state")
-                }
-            ),
-            "districts_by_state": {
-                state_name: sorted(list(districts))
-                for state_name, districts in sorted(
-                    districts_by_state.items()
-                )
-            },
-            "types": sorted(
-                {
-                    str(record.get("type")).strip()
-                    for record in all_records
-                    if record.get("type")
-                }
-            ),
-            "tiers": sorted(
-                {
-                    str(record.get("icp_tier")).strip()
-                    for record in all_records
-                    if record.get("icp_tier")
-                }
-            ),
-        }
-
-        colleges = [
-            {
-                "id": record.get("id"),
-                "name": record.get("name"),
-                "state": record.get("state"),
-                "district": record.get("district"),
-                "type": record.get("type"),
-                "student_count": record.get("student_count"),
-                "email": record.get("email"),
-                "icp_score": record.get("icp_score"),
-                "icp_tier": record.get("icp_tier"),
-            }
-            for record in filtered_records
-        ]
+        all_rows = (
+            supabase.table("colleges")
+            .select("state,district,type,icp_tier")
+            .execute()
+            .data
+            or []
+        )
 
         return {
             "summary": {
-                "total_colleges": total_colleges,
-                "with_email": with_email,
-                "average_students": average_students,
-                "states_count": states_count,
+                "total_colleges": total,
+                "total_students": total_students,
+                "average_icp_score": average_icp_score,
+                "email_coverage": email_coverage,
             },
-            "filter_options": filter_options,
-            "filtered_count": total_colleges,
-            "database_count": len(all_records),
+            "filter_options": {
+                "states": sorted({
+                    row["state"]
+                    for row in all_rows
+                    if row.get("state")
+                }),
+                "districts": sorted({
+                    row["district"]
+                    for row in all_rows
+                    if row.get("district")
+                }),
+                "institution_types": sorted({
+                    row["type"]
+                    for row in all_rows
+                    if row.get("type")
+                }),
+                "tiers": sorted({
+                    row["icp_tier"]
+                    for row in all_rows
+                    if row.get("icp_tier")
+                }),
+            },
             "colleges": colleges,
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": (
+                    total + page_size - 1
+                ) // page_size,
+            },
         }
 
     except Exception as error:
         raise HTTPException(
             status_code=500,
             detail=str(error),
-        ) from error
+        )    

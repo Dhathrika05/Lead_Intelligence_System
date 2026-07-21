@@ -1,14 +1,17 @@
 import pandas as pd
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile
 
-def read_file(file: UploadFile):
-    filename = file.filename.lower()
+
+def read_file(file: UploadFile) -> pd.DataFrame:
+    filename = (file.filename or "").lower()
 
     if filename.endswith(".csv"):
         return pd.read_csv(file.file)
 
-    elif filename.endswith((".xlsx", ".xls")):
+    if filename.endswith((".xlsx", ".xls")):
         return pd.read_excel(file.file)
 
-    else:
-        raise ValueError("Unsupported file type")
+    raise HTTPException(
+        status_code=400,
+        detail="Only CSV, XLSX and XLS files are supported",
+    )

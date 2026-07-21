@@ -1,6 +1,13 @@
 const API_URL = "http://127.0.0.1:8000";
 
-export async function uploadFile(file: File) {
+export interface UploadResponse {
+  message: string;
+  rows: number;
+  columns: string[];
+  preview: Record<string, unknown>[];
+}
+
+export async function uploadFile(file: File): Promise<UploadResponse> {
   const formData = new FormData();
   formData.append("file", file);
 
@@ -9,9 +16,11 @@ export async function uploadFile(file: File) {
     body: formData,
   });
 
+  const data = await response.json();
+
   if (!response.ok) {
-    throw new Error("Upload failed");
+    throw new Error(data.detail || "Upload failed");
   }
 
-  return response.json();
+  return data;
 }

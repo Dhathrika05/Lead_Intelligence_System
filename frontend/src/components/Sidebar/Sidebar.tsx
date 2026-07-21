@@ -2,8 +2,6 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Upload,
-  Search,
-  Building2,
   BarChart3,
   Settings,
 } from "lucide-react";
@@ -11,8 +9,6 @@ import {
 const menu = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard },
   { name: "Upload", path: "/upload", icon: Upload },
-  { name: "Search", path: "/search", icon: Search },
-  { name: "Colleges", path: "/colleges", icon: Building2 },
   { name: "Analytics", path: "/analytics", icon: BarChart3 },
   { name: "Settings", path: "/settings", icon: Settings },
 ];
