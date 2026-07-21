@@ -12,9 +12,8 @@ app = FastAPI(title="Lead Intelligence API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173",
-    "https://lead-intelligence-system-122w-e23sjxlaz-dhathrika05s-projects.vercel.app",
-    "https://lead-intelligence-system-122w-git-main-dhathrika05s-projects.vercel.app",],
+    allow_origins=["http://localhost:5173"],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
